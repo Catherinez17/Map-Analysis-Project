@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tile Detail Analysis</title>
+    
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <a href="index.html" class="back-link">← Back</a>
+            <span class="tile-info" id="detail-subtitle">Loading...</span>
+            
+            <div class="control-group">
+                <label for="view-mode">View Mode:</label>
+                <select id="view-mode">
+                    <option value="single">Single View</option>
+                    <option value="slider">Slider Comparison</option>
+                    <option value="comparison">Multi Comparison</option>
+                </select>
+            </div>
+
+            <div class="control-group" id="layer-controls">
+                <label for="layer-select">Layer:</label>
+                <select id="layer-select">
+                    <option value="original">Original</option>
+                    <option value="prediction">Prediction</option>
+                    <option value="groundtruth">Ground Truth</option>
+                    <option value="shadow">Shadow Mask</option>
+                    <option value="difference">Difference</option>
+                    <option value="shadowdiff_total">Total Diff</option>
+                    <option value="shadowdiff_shadow">Shadow Diff</option>
+                    <option value="shadowdiff_nonshadow">Non-Shadow Diff</option>
+                    <option value="fpfn_fn">FN (Miss)</option>
+                    <option value="fpfn_fp">FP (False)</option>
+                </select>
+            </div>
+
+            <div class="control-group" id="slider-controls" style="display: none;">
+                <label for="slider-left">Left:</label>
+                <select id="slider-left">
+                    <option value="original" selected>Original</option>
+                    <option value="prediction">Prediction</option>
+                    <option value="groundtruth">Ground Truth</option>
+                    <option value="difference">Difference</option>
+                    <option value="shadow">Shadow Mask</option>
+                    <option value="shadowdiff_shadow">Shadow Diff</option>
+                    <option value="shadowdiff_nonshadow">Non-Shadow Diff</option>
+                    <option value="fpfn_fp">FP (False)</option>
+                    <option value="fpfn_fn">FN (Miss)</option>
+                </select>
+                <label for="slider-right">Right:</label>
+                <select id="slider-right">
+                    <option value="original">Original</option>
+                    <option value="prediction" selected>Prediction</option>
+                    <option value="groundtruth">Ground Truth</option>
+                    <option value="difference">Difference</option>
+                    <option value="shadow">Shadow Mask</option>
+                    <option value="shadowdiff_shadow">Shadow Diff</option>
+                    <option value="shadowdiff_nonshadow">Non-Shadow Diff</option>
+                    <option value="fpfn_fp">FP (False)</option>
+                    <option value="fpfn_fn">FN (Miss)</option>
+                </select>
+            </div>
+
+            <div class="control-group" id="overlay-controls">
+                <label>Overlay:</label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-prediction-overlay">
+                    <span>Prediction</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-shadow-overlay">
+                    <span>Shadow</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-difference-overlay">
+                    <span>Difference</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-shadowdiff-shadow-overlay">
+                    <span>Shadow Diff</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-shadowdiff-nonshadow-overlay">
+                    <span>Non-Shadow Diff</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-fp-overlay">
+                    <span>FP</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-fn-overlay">
+                    <span>FN</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Image Viewer Section -->
+            <div class="grid-map-section">
+                <div class="grid-map-container" id="image-viewer-container">
+                    <!-- Slider Comparison Container -->
+                    <div id="slider-comparison" class="slider-comparison" style="display: none;">
+                        <h3 id="slider-title" class="slider-title">Original vs Prediction</h3>
+                        <div class="comparison-container">
+                            <canvas id="canvas-slider-right" class="comparison-canvas"></canvas>
+                            <div class="comparison-overlay">
+                                <canvas id="canvas-slider-left" class="comparison-canvas"></canvas>
+                            </div>
+                            <div class="comparison-slider">
+                                <div class="slider-button">
+                                    <svg width="24" height="48" viewBox="0 0 24 48">
+                                        <polygon points="6,0 18,24 6,48" fill="white"/>
+                                        <polygon points="18,0 6,24 18,48" fill="white"/>
+                                    </svg>
+                                </div>
+                                <div class="slider-line"></div>
+                            </div>
+                        </div>
+                        <div class="comparison-labels">
+                            <span class="label-left" id="label-left">Original</span>
+                            <span class="label-right" id="label-right">Prediction</span>
+                        </div>
+                    </div>
+
+                    <div id="image-grid" class="image-grid">
+                        <div class="image-container" data-layer="original">
+                            <h3>Original</h3>
+                            <div class="image-wrapper">
+                                <canvas id="canvas-original"></canvas>
+                            </div>
+                        </div>
+                        <div class="image-container" data-layer="prediction">
+                            <h3>Prediction</h3>
+                            <div class="image-wrapper">
+                                <canvas id="canvas-prediction"></canvas>
+                            </div>
+                        </div>
+                        <div class="image-container" data-layer="groundtruth">
+                            <h3>Ground Truth</h3>
+                            <div class="image-wrapper">
+                                <canvas id="canvas-groundtruth"></canvas>
+                            </div>
+                        </div>
+                        <div class="image-container" data-layer="difference">
+                            <h3>Difference</h3>
+                            <div class="image-wrapper">
+                                <canvas id="canvas-difference"></canvas>
+                            </div>
+                        </div>
+                        <div class="image-container" data-layer="shadow">
+                            <h3>Shadow Mask</h3>
+                            <div class="image-wrapper">
+                                <canvas id="canvas-shadow"></canvas>
+                            </div>
+                        </div>
+                        <div class="image-container" data-layer="fpfn">
+                            <h3>FP/FN Visual</h3>
+                            <div class="image-wrapper">
+                                <canvas id="canvas-fpfn"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid-map-controls">
+                        <button id="zoom-in-btn" class="control-btn">+</button>
+                        <button id="zoom-out-btn" class="control-btn">−</button>
+                        <button id="reset-btn" class="control-btn">⟲</button>
+                        <span class="zoom-info"><span id="zoom-level">100</span>%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="right-panel">
+                <!-- Legend -->
+                <div class="legend">
+                    <span class="legend-title">Legend</span>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #008000;"></span>
+                        <span>Road</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #0000FF;"></span>
+                        <span>Sidewalk (Pred)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #000000; border: 1px solid #444;"></span>
+                        <span>Non-Road</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box fp-color"></span>
+                        <span>FP</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box fn-color"></span>
+                        <span>FN</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box shadow-indicator"></span>
+                        <span>Shadow</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #FFFF00;"></span>
+                        <span>Shadow Diff</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #4040af;"></span>
+                        <span>Non-Shadow Diff</span>
+                    </div>
+                </div>
+
+                <!-- Stats Column -->
+                <div class="stats-column">
+                    <!-- Basic Metrics -->
+                    <div class="stat-group">
+                        <h3>Basic Metrics</h3>
+                        <div class="stat-item">
+                            <span class="stat-label">F1 Score:</span>
+                            <span class="stat-value" id="detail-f1">--</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Precision:</span>
+                            <span class="stat-value" id="detail-precision">--</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Recall:</span>
+                            <span class="stat-value" id="detail-recall">--</span>
+                        </div>
+                    </div>
+
+                    <!-- Shadow Analysis -->
+                    <div class="stat-group">
+                        <h3>Shadow Analysis</h3>
+                        <div class="stat-item">
+                            <span class="stat-label">Shadow Coverage:</span>
+                            <span class="stat-value" id="detail-shadow-coverage">--</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Shadow Precision:</span>
+                            <span class="stat-value" id="detail-shadow-precision">--</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Non-Shadow Prec:</span>
+                            <span class="stat-value" id="detail-nonshadow-precision">--</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Precision Drop:</span>
+                            <span class="stat-value accuracy-drop" id="detail-precision-drop">--</span>
+                        </div>
+                    </div>
+
+                    <!-- FP/FN Analysis -->
+                    <div class="stat-group">
+                        <h3>Error Analysis</h3>
+                        <div class="stat-item">
+                            <span class="stat-label">FP Ratio:</span>
+                            <span class="stat-value fp-value" id="detail-fp-ratio">--</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">FN Ratio:</span>
+                            <span class="stat-value fn-value" id="detail-fn-ratio">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Panel -->
+                <div class="charts-panel">
+                    <div class="chart-container">
+                        <h3>Precision Comparison</h3>
+                        <svg id="detail-precision-chart"></svg>
+                    </div>
+                    <div class="chart-container">
+                        <h3>FP/FN Distribution</h3>
+                        <svg id="detail-fpfn-chart"></svg>
+                    </div>
+                    <div class="chart-container">
+                        <h3>Pixel Stats</h3>
+                        <div class="pixel-stats">
+                            <div class="stat-item">
+                                <span class="stat-label">FP Pixels:</span>
+                                <span class="stat-value" id="detail-fp-count">--</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">FN Pixels:</span>
+                                <span class="stat-value" id="detail-fn-count">--</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">Total Pixels:</span>
+                                <span class="stat-value" id="detail-total-pixels">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="js/imageViewer.js"></script>
+    <script src="js/sliderComparison.js"></script>
+    <script src="js/detailMain.js"></script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tile2Net Visual Analytics - Shadow Impact Analysis</title>
+    
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="dashboard-container">
+
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <div class="control-group">
+                <label for="layer-select">Layer:</label>
+                <select id="layer-select">
+                    <option value="original">Original</option>
+                    <option value="prediction">Prediction</option>
+                    <option value="groundtruth">Ground Truth</option>
+                    <option value="shadow">Shadow Mask</option>
+                    <option value="difference">Difference</option>
+                    <option value="shadowdiff_total">Total Diff</option>
+                    <option value="shadowdiff_shadow">Shadow Diff</option>
+                    <option value="shadowdiff_nonshadow">Non-Shadow Diff</option>
+                    <option value="fpfn_fn">FN (Miss)</option>
+                    <option value="fpfn_fp">FP (False)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Overlay:</label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="overlay-prediction">
+                    <span>Prediction</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="overlay-shadow">
+                    <span>Shadow</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="overlay-difference">
+                    <span>Difference</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="overlay-shadowdiff-shadow">
+                    <span>Shadow Diff</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="overlay-shadowdiff-nonshadow">
+                    <span>Non-Shadow Diff</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="overlay-fp">
+                    <span>FP</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="overlay-fn">
+                    <span>FN</span>
+                </label>
+            </div>
+
+            <div class="control-group">
+                <label for="overlay-opacity">Opacity:</label>
+                <input type="range" id="overlay-opacity" min="10" max="90" value="90">
+                <span id="opacity-value">90%</span>
+            </div>
+
+            <div class="control-group">
+                <label for="heatmap-metric">Heatmap:</label>
+                <select id="heatmap-metric">
+                    <option value="none">Off</option>
+                    <option value="precision">Precision</option>
+                    <option value="recall">Recall</option>
+                    <option value="f1_score">F1 Score</option>
+                    <option value="shadow_coverage">Shadow Coverage</option>
+                    <option value="fp_ratio">FP Ratio</option>
+                    <option value="fn_ratio">FN Ratio</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Grid Map Section -->
+            <div class="grid-map-section">
+                <div class="grid-map-container">
+                    <canvas id="grid-map-canvas"></canvas>
+                    <div id="grid-tooltip" class="tooltip hidden"></div>
+                    <div class="grid-map-controls">
+                        <button id="zoom-in-btn" class="control-btn">+</button>
+                        <button id="zoom-out-btn" class="control-btn">−</button>
+                        <button id="reset-btn" class="control-btn">⟲</button>
+                        <span class="zoom-info"><span id="zoom-level">100</span>%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel -->
+            <div class="right-panel">
+                <!-- Legend -->
+                <div class="legend">
+                    <span class="legend-title">Legend</span>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #008000;"></span>
+                        <span>Road</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #0000FF;"></span>
+                        <span>Sidewalk (Pred)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #000000; border: 1px solid #444;"></span>
+                        <span>Non-Road</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box fp-color"></span>
+                        <span>FP</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box fn-color"></span>
+                        <span>FN</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box shadow-indicator"></span>
+                        <span>Shadow</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #FFFF00;"></span>
+                        <span>Shadow Diff</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="color-box" style="background: #4040af;"></span>
+                        <span>Non-Shadow Diff</span>
+                    </div>
+                </div>
+
+                <!-- Stats Column -->
+                <div class="stats-column">
+                <!-- Overall Metrics -->
+                <div class="stat-group">
+                    <h3>Overall Metrics</h3>
+                    <div class="stat-item">
+                        <span class="stat-label">F1 Score:</span>
+                        <span class="stat-value" id="stat-f1">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Precision:</span>
+                        <span class="stat-value" id="stat-precision">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Recall:</span>
+                        <span class="stat-value" id="stat-recall">--</span>
+                    </div>
+                </div>
+
+                <!-- FP/FN Analysis -->
+                <div class="stat-group">
+                    <h3>Error Analysis</h3>
+                    <div class="stat-item">
+                        <span class="stat-label">FP Ratio:</span>
+                        <span class="stat-value fp-value" id="stat-fp-ratio">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">FN Ratio:</span>
+                        <span class="stat-value fn-value" id="stat-fn-ratio">--</span>
+                    </div>
+                </div>
+
+                <!-- Shadow Analysis -->
+                <div class="stat-group">
+                    <h3>Shadow Analysis</h3>
+                    <div class="stat-item">
+                        <span class="stat-label">Shadow Coverage:</span>
+                        <span class="stat-value" id="stat-shadow-coverage">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Shadow Precision:</span>
+                        <span class="stat-value" id="stat-shadow-precision">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Non-Shadow Prec:</span>
+                        <span class="stat-value" id="stat-nonshadow-precision">--</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Precision Drop:</span>
+                        <span class="stat-value accuracy-drop" id="stat-precision-drop">--</span>
+                    </div>
+
+                    <!-- Shadow Impact Chart -->
+                    <div class="chart-container" style="margin-top: 15px;">
+                        <h4 style="margin-bottom: 10px; font-size: 0.95em;">Shadow Impact</h4>
+                        <svg id="shadow-impact-chart"></svg>
+                    </div>
+                </div>
+
+                </div>
+
+                <!-- Charts Panel -->
+                <div class="charts-panel">
+                    <div class="chart-container">
+                        <h3>Precision Comparison</h3>
+                        <svg id="precision-chart"></svg>
+                    </div>
+                    <div class="chart-container">
+                        <h3>FP/FN Distribution</h3>
+                        <svg id="fpfn-chart"></svg>
+                    </div>
+                    <div class="chart-container">
+                        <h3>Shadow Recall</h3>
+                        <svg id="shadow-recall-chart"></svg>
+                    </div>
+                    <div class="chart-container">
+                        <h3>Shadow F1</h3>
+                        <svg id="shadow-f1-chart"></svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="js/gridMap.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
